@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+<meta charset="UTF-8">
+<title>Virtual Tunning</title>
+
+<style>
+
+body{
+font-family:Segoe UI;
+background:#0f172a;
+color:white;
+margin:0;
+}
+
+header{
+background:#020617;
+padding:20px;
+text-align:center;
+font-size:28px;
+font-weight:bold;
+}
+
+.container{
+width:95%;
+margin:auto;
+}
+
+.panel{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+gap:15px;
+margin:20px 0;
+}
+
+.card{
+background:#1e293b;
+padding:15px;
+border-radius:10px;
+text-align:center;
+}
+
+.formulario{
+background:#1e293b;
+padding:15px;
+border-radius:10px;
+margin-bottom:20px;
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+}
+
+input{
+padding:10px;
+border:none;
+border-radius:6px;
+}
+
+button{
+padding:8px 12px;
+border:none;
+border-radius:6px;
+cursor:pointer;
+font-weight:bold;
+}
+
+.agregar{
+background:#3b82f6;
+color:white;
+}
+
+.vender{
+background:#22c55e;
+color:white;
+}
+
+.eliminar{
+background:#ef4444;
+color:white;
+}
+
+table{
+width:100%;
+background:white;
+color:black;
+border-collapse:collapse;
+border-radius:10px;
+overflow:hidden;
+}
+
+th{
+background:#111827;
+color:white;
+padding:10px;
+}
+
+td{
+padding:10px;
+border-bottom:1px solid #ddd;
+text-align:center;
+}
+
+.disponible{
+background:#dcfce7;
+}
+
+.agotado{
+background:#fee2e2;
+}
+
+.buscar{
+margin-bottom:15px;
+padding:10px;
+width:250px;
+border-radius:6px;
+border:none;
+}
+
+.historial{
+background:#1e293b;
+padding:15px;
+border-radius:10px;
+margin-top:20px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+Virtual Tunning - Inventario
+</header>
+
+<div class="container">
+
+<div class="panel">
+
+<div class="card">
+Inventario Total
+<h2 id="invTotal">0</h2>
+</div>
+
+<div class="card">
+Dinero Invertido
+<h2 id="invertido">0</h2>
+</div>
+
+<div class="card">
+Ganancia Potencial
+<h2 id="ganancia">0</h2>
+</div>
+
+</div>
+
+<div class="formulario">
+
+<input id="nombre" placeholder="Producto">
+<input id="compra" type="number" placeholder="Precio compra">
+<input id="venta" type="number" placeholder="Precio venta">
+<input id="stock" type="number" placeholder="Stock">
+
+<button class="agregar" onclick="agregarProducto()">Agregar Producto</button>
+
+</div>
+
+<input class="buscar" id="buscar" placeholder="Buscar producto">
+
+<table>
+
+<thead>
+<tr>
+<th>Producto</th>
+<th>Compra</th>
+<th>Venta</th>
+<th>Stock</th>
+<th>Estado</th>
+<th>Acciones</th>
+</tr>
+</thead>
+
+<tbody id="tabla"></tbody>
+
+</table>
+
+<div class="historial">
+
+<h3>Historial de Ventas</h3>
+
+<ul id="ventas"></ul>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+getFirestore,
+collection,
+addDoc,
+getDocs,
+deleteDoc,
+doc,
+updateDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyATI63xhIXUPpkKFavgernVQpGOUqRL5Bc",
+authDomain: "virtual-tunning.firebaseapp.com",
+projectId: "virtual-tunning",
+storageBucket: "virtual-tunning.firebasestorage.app",
+messagingSenderId: "360222041075",
+appId: "1:360222041075:web:42a2d85a18d56f7f66a886"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const tabla = document.getElementById("tabla")
+const ventasLista = document.getElementById("ventas")
+
+async function cargarProductos(){
+
+tabla.innerHTML=""
+
+let inventario=0
+let invertido=0
+let ganancia=0
+
+const querySnapshot = await getDocs(collection(db,"productos"))
+
+querySnapshot.forEach((docu)=>{
+
+let p = docu.data()
+
+inventario+=p.stock
+invertido+=p.compra*p.stock
+ganancia+=(p.venta-p.compra)*p.stock
+
+let estado = p.stock>0 ? "Disponible":"Agotado"
+let clase = p.stock>0 ? "disponible":"agotado"
+
+tabla.innerHTML += `
+
+<tr class="${clase}">
+
+<td>${p.nombre}</td>
+<td>$${p.compra}</td>
+<td>$${p.venta}</td>
+<td>${p.stock}</td>
+<td>${estado}</td>
+
+<td>
+
+<button class="vender" onclick="vender('${docu.id}',${p.stock},'${p.nombre}')">Vender</button>
+
+<button class="eliminar" onclick="eliminar('${docu.id}')">Eliminar</button>
+
+</td>
+
+</tr>
+`
+
+})
+
+document.getElementById("invTotal").innerText=inventario
+document.getElementById("invertido").innerText=invertido
+document.getElementById("ganancia").innerText=ganancia
+
+}
+
+async function cargarVentas(){
+
+ventasLista.innerHTML=""
+
+const querySnapshot = await getDocs(collection(db,"ventas"))
+
+querySnapshot.forEach((docu)=>{
+
+let v = docu.data()
+
+let li=document.createElement("li")
+
+li.textContent=`${v.fecha} - Vendiste ${v.cantidad} unidad(es) de ${v.producto}`
+
+ventasLista.appendChild(li)
+
+})
+
+}
+
+window.agregarProducto = async function(){
+
+let nombre=document.getElementById("nombre").value
+let compra=parseFloat(document.getElementById("compra").value)
+let venta=parseFloat(document.getElementById("venta").value)
+let stock=parseInt(document.getElementById("stock").value)
+
+await addDoc(collection(db,"productos"),{
+nombre,
+compra,
+venta,
+stock
+})
+
+cargarProductos()
+
+}
+
+window.vender = async function(id,stock,nombre){
+
+let cantidad=parseInt(prompt("¿Cuántas unidades vendiste?"))
+
+if(isNaN(cantidad) || cantidad<=0)return
+
+if(cantidad>stock){
+alert("No hay suficiente stock")
+return
+}
+
+let nuevoStock=stock-cantidad
+
+await updateDoc(doc(db,"productos",id),{
+stock:nuevoStock
+})
+
+await addDoc(collection(db,"ventas"),{
+producto:nombre,
+cantidad:cantidad,
+fecha:new Date().toLocaleString()
+})
+
+cargarProductos()
+cargarVentas()
+
+}
+
+window.eliminar = async function(id){
+
+if(confirm("Eliminar producto?")){
+await deleteDoc(doc(db,"productos",id))
+cargarProductos()
+}
+
+}
+
+document.getElementById("buscar").addEventListener("keyup",function(){
+
+let filtro=this.value.toLowerCase()
+let filas=document.querySelectorAll("#tabla tr")
+
+filas.forEach(f=>{
+f.style.display=f.innerText.toLowerCase().includes(filtro)?"":"none"
+})
+
+})
+
+cargarProductos()
+cargarVentas()
+
+</script>
+
+</body>
+</html>
